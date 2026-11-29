@@ -1,0 +1,36 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /shops/{shopId}/{allImages=**} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == shopId &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
+    // Global category icon images, managed by the admin, shown on every
+    // shop's customer menu. Public read; only the admin account can upload
+    // or replace them (checked directly by UID — simple and 100% reliable,
+    // unlike the newer cross-service Firestore lookup which has known
+    // platform quirks).
+    match /categoryIcons/{allImages=**} {
+      allow read: if true;
+      allow write: if request.auth != null &&
+        request.auth.uid == "WvWy6UKD0eeIcANPBQyS5oxMTUq2";
+    }
+
+    // Bank-transfer receipt images uploaded by customers (no login) when
+    // placing an order. Narrow and separate from the general shop-owner
+    // rule above — a customer can only ever CREATE a new receipt file here,
+    // never overwrite or delete an existing one, and can't touch anything
+    // else under /shops/{shopId}/.
+    match /shops/{shopId}/receipts/{fileName} {
+      allow read: if true;
+      // Images only, max 10 MB — stops anyone using this open upload door to
+      // store arbitrary files (or huge ones) in the project's storage.
+      allow create: if request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow update, delete: if request.auth != null && request.auth.uid == shopId;
+    }
+  }
+}

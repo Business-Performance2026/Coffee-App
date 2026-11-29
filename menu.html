@@ -1153,7 +1153,7 @@ function showGiftSentConfirmation(recipientName) {
     <div style="text-align:center;">
       <div style="font-size:2.8rem; margin-bottom:10px;">🎉</div>
       <h3 style="margin-bottom:12px;">${t('giftSentTitle')}</h3>
-      <p style="color:var(--stone); margin-bottom:20px;">${t('giftSentMsg')} ${recipientName}.</p>
+      <p style="color:var(--stone); margin-bottom:20px;">${t('giftSentMsg')} ${escapeHtml(recipientName)}.</p>
       <button class="btn" style="width:100%;" onclick="document.getElementById('giftOverlay').remove()">${t('close')}</button>
     </div>
   `;
