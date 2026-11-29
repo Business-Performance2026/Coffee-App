@@ -38,32 +38,36 @@ try {
   const params = new URLSearchParams(window.location.search);
   const encoded = params.get('data');
   const r = JSON.parse(decodeURIComponent(escape(atob(encoded))));
+  // Everything in the URL is untrusted text: escape it all so a crafted link
+  // can never inject markup or script into this page.
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  if (!r || !Array.isArray(r.items)) throw new Error('bad receipt data');
 
   const itemsRows = r.items.map(i => `
     <tr>
-      <td style="text-align:right;">${i.name} × ${i.qty}</td>
-      <td style="text-align:left;">${i.lineTotal}</td>
+      <td style="text-align:right;">${esc(i.name)} × ${esc(i.qty)}</td>
+      <td style="text-align:left;">${esc(i.lineTotal)}</td>
     </tr>
   `).join('');
 
   document.getElementById('receiptContent').outerHTML = `
-    <h2>${r.shopName}</h2>
-    <div class="center small">${r.dateStr}</div>
+    <h2>${esc(r.shopName)}</h2>
+    <div class="center small">${esc(r.dateStr)}</div>
     <div class="line"></div>
-    <div>${r.typeLine}</div>
+    <div>${esc(r.typeLine)}</div>
     <div class="line"></div>
     <table>${itemsRows}</table>
     <table>
       <tr class="total-row">
-        <td>${r.totalLabel}</td>
-        <td style="text-align:left;">${r.totalValue}</td>
+        <td>${esc(r.totalLabel)}</td>
+        <td style="text-align:left;">${esc(r.totalValue)}</td>
       </tr>
     </table>
     <div class="line"></div>
-    <div>${r.paymentLine}</div>
-    ${r.notesLine ? `<div>${r.notesLine}</div>` : ''}
+    <div>${esc(r.paymentLine)}</div>
+    ${r.notesLine ? `<div>${esc(r.notesLine)}</div>` : ''}
     <div class="line"></div>
-    <div class="center small">${r.thankYou}</div>
+    <div class="center small">${esc(r.thankYou)}</div>
   `;
 
   window.onload = () => window.print();

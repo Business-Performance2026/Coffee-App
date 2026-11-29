@@ -390,6 +390,7 @@ async function openBillingView() {
   hideAdminHomeFor('adminBillingView');
   document.getElementById('billingMsg').textContent = '';
   try {
+    try { if (auth.currentUser) await auth.currentUser.getIdToken(true); } catch (e) { /* non-blocking */ }
     const doc = await db.collection('platform').doc('billing').get();
     const b = doc.exists ? doc.data() : {};
     document.getElementById('billingBeneficiary').value = b.beneficiaryName || '';
@@ -397,7 +398,8 @@ async function openBillingView() {
     document.getElementById('billingAmount').value = typeof b.amount === 'number' ? b.amount : '';
   } catch (err) {
     console.error('openBillingView failed:', err);
-    document.getElementById('billingMsg').textContent = 'تعذر تحميل البيانات: ' + err.message;
+    document.getElementById('billingMsg').textContent = 'تعذر تحميل البيانات: ' +
+      (err && err.code === 'permission-denied' ? await explainPermissionDenied() : err.message);
   }
 }
 
@@ -417,7 +419,8 @@ async function saveBillingSettings() {
   } catch (err) {
     console.error('saveBillingSettings failed:', err);
     msg.style.color = '#B3441E';
-    msg.textContent = 'تعذر الحفظ: ' + err.message;
+    msg.textContent = 'تعذر الحفظ: ' +
+      (err && err.code === 'permission-denied' ? await explainPermissionDenied() : err.message);
   }
 }
 
@@ -430,6 +433,7 @@ async function loadRenewalRequests() {
   const listEl = document.getElementById('renewalsList');
   listEl.innerHTML = '<div class="state-msg">جاري التحميل...</div>';
   try {
+    try { if (auth.currentUser) await auth.currentUser.getIdToken(true); } catch (e) { /* non-blocking */ }
     const snap = await db.collection('renewalRequests').where('status', '==', 'pending').get();
     const reqs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     const ts = r => (r.createdAt && r.createdAt.toMillis) ? r.createdAt.toMillis() : 0;
@@ -462,7 +466,7 @@ async function loadRenewalRequests() {
     }).join('');
   } catch (err) {
     console.error('loadRenewalRequests failed:', err);
-    listEl.innerHTML = '<div class="state-msg">تعذر تحميل الطلبات: ' + escHtml(err.message) + '</div>';
+    listEl.innerHTML = '<div class="state-msg">تعذر تحميل الطلبات: ' + escHtml(err && err.code === 'permission-denied' ? await explainPermissionDenied() : err.message) + '</div>';
   }
 }
 
@@ -716,7 +720,7 @@ async function explainPermissionDenied() {
     await auth.currentUser.getIdToken(true);
     const me = await db.collection('admins').doc(auth.currentUser.uid).get();
     if (me.exists) {
-      return 'حسابك أدمن، لكن قواعد Firestore المنشورة ما تسمح بالمدفوعات. انشر ملف firestore-rules.txt الأخير من Firebase Console.';
+      return 'حسابك أدمن، لكن قواعد Firestore المنشورة ما تسمح بهذي العملية. انشر ملف firestore-rules.txt الأخير كامل (من أول سطر لآخر سطر) من Firebase Console ← Firestore ← Rules ← Publish.';
     }
     return 'هذا الحساب غير معروف كأدمن. سجّل خروج ثم ادخل بحساب الأدمن.';
   } catch (e) {

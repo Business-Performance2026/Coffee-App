@@ -3308,6 +3308,17 @@ function escapeStrJs(str) {
 // attribute) — used for any text a customer typed themselves (order
 // notes, gift messages, delivery address fields, names) so it can never
 // be interpreted as HTML/script when a staff member views it.
+// Customer-controlled links (receipt image, map link) are only ever opened if
+// they are real http(s) URLs — never "javascript:" or similar — and are passed
+// through a data attribute rather than being pasted into inline JavaScript.
+function safeHttpUrl(u) {
+  return (typeof u === 'string' && /^https?:\/\//i.test(u.trim())) ? u.trim() : '';
+}
+function openSafeUrl(btn) {
+  const u = safeHttpUrl(btn && btn.getAttribute('data-url'));
+  if (u) window.open(u, '_blank', 'noopener');
+}
+
 function escapeHtml(str) {
   if (str === null || str === undefined) return '';
   return String(str)
@@ -3947,7 +3958,7 @@ function renderDeliveredGifts() {
         ${gift.personalMessage ? `<div class="order-items-line" style="font-style:italic;">💬 "${escapeHtml(gift.personalMessage)}"</div>` : ''}
         <div class="order-items-line" style="color:var(--stone); font-size:0.82rem;">👤 ${dt('giftFromLabel')}: ${escapeHtml(gift.buyerName || '')} — ${escapeHtml(gift.buyerPhone || '')}</div>
         ${when ? `<div class="order-items-line" style="color:#2E7D4F; font-size:0.82rem;">✅ ${dt('deliveredOnLbl')}: ${when}</div>` : ''}
-        ${gift.receiptUrl ? `<div class="order-actions" style="margin-top:8px;"><button class="btn btn-ghost" onclick='window.open("${escapeHtml(gift.receiptUrl)}", "_blank")'>📎 ${dt('viewReceiptBtn')}</button></div>` : ''}
+        ${safeHttpUrl(gift.receiptUrl) ? `<div class="order-actions" style="margin-top:8px;"><button class="btn btn-ghost" data-url="${escapeHtml(safeHttpUrl(gift.receiptUrl))}" onclick="openSafeUrl(this)">📎 ${dt('viewReceiptBtn')}</button></div>` : ''}
       </div>`;
   }).join('');
 }
@@ -3976,7 +3987,7 @@ function openGiftDeliverModal(giftId) {
 
   const itemsHtml = (gift.items || []).map(i => {
     const iName = (dashLang === 'en' && i.nameEn) ? i.nameEn : i.name;
-    return `<div class="order-item-row"><span class="order-item-qty">${i.qty}×</span><span class="order-item-name">${iName}</span><span class="order-item-price">${(i.price * i.qty).toFixed(2)}</span></div>`;
+    return `<div class="order-item-row"><span class="order-item-qty">${i.qty}×</span><span class="order-item-name">${escapeHtml(iName)}</span><span class="order-item-price">${(i.price * i.qty).toFixed(2)}</span></div>`;
   }).join('');
 
   const overlay = document.createElement('div');
@@ -3992,7 +4003,7 @@ function openGiftDeliverModal(giftId) {
         ${itemsHtml}
         <div class="order-item-total-row"><span>${dt('total')}</span><span>${Number(gift.total).toFixed(2)} ${dt('currency')}</span></div>
       </div>
-      ${gift.receiptUrl ? `<button class="btn btn-ghost" style="width:100%; margin-top:12px;" onclick='window.open("${gift.receiptUrl}", "_blank")'>📎 ${dt('viewReceiptBtn')}</button>` : ''}
+      ${safeHttpUrl(gift.receiptUrl) ? `<button class="btn btn-ghost" style="width:100%; margin-top:12px;" data-url="${escapeHtml(safeHttpUrl(gift.receiptUrl))}" onclick="openSafeUrl(this)">📎 ${dt('viewReceiptBtn')}</button>` : ''}
       <button class="btn" id="confirmDeliverGiftBtn" style="width:100%; margin-top:12px;" onclick='deliverGift("${giftId}")'>✅ ${dt('deliverGiftBtn')}</button>
       <div id="giftDeliverError" class="error-msg"></div>
     </div>
@@ -4280,7 +4291,7 @@ function renderFullOrderCardHtml(order) {
       ${order.orderType === 'delivery' ? `
         <div class="delivery-details-box">
           <a href="https://wa.me/${(order.deliveryPhone || '').replace(/\D/g, '')}" target="_blank" class="delivery-link-row">📱 ${escapeHtml(order.deliveryPhone || '')}</a>
-          ${order.deliveryMapsLink ? `<a href="${order.deliveryMapsLink}" target="_blank" class="delivery-link-row">📍 ${dt('openMapsBtn')}</a>` : ''}
+          ${safeHttpUrl(order.deliveryMapsLink) ? `<a href="${escapeHtml(safeHttpUrl(order.deliveryMapsLink))}" target="_blank" rel="noopener noreferrer" class="delivery-link-row">📍 ${dt('openMapsBtn')}</a>` : ''}
           <div class="order-items-line">${escapeHtml(order.deliveryWilayat || '')}${order.deliveryArea ? ' - ' + escapeHtml(order.deliveryArea) : ''}${order.deliveryHouseNumber ? ' - ' + dt('houseNoShort') + ' ' + escapeHtml(order.deliveryHouseNumber) : ''}</div>
         </div>
       ` : ''}
@@ -4294,7 +4305,7 @@ function renderFullOrderCardHtml(order) {
           return `
           <div class="order-item-row">
             <span class="order-item-qty">${i.qty}×</span>
-            <span class="order-item-name">${iName}</span>
+            <span class="order-item-name">${escapeHtml(iName)}</span>
             ${order.isGiftOrder ? '' : `<span class="order-item-price">${(i.price * i.qty).toFixed(2)}</span>`}
           </div>
         `;
@@ -4311,7 +4322,7 @@ function renderFullOrderCardHtml(order) {
         ${nextStatus[status] ? `<button class="btn" onclick='advanceOrder("${order.id}", "${nextStatus[status]}"); closeOrderDetailModalIfOpen();'>${nextLabel[status]}</button>` : ''}
         <button class="btn btn-ghost" onclick='printReceipt("${order.id}")'>🖨️ ${dt('printReceiptBtn')}</button>
         ${order.loyaltyPhone ? `<button class="btn btn-ghost" onclick='sendWhatsAppInvoice("${order.id}")'>💬 ${dt('sendWhatsappBtn')}</button>` : ''}
-        ${order.receiptUrl ? `<button class="btn btn-ghost" onclick='window.open("${order.receiptUrl}", "_blank")'>📎 ${dt('viewReceiptBtn')}</button>` : ''}
+        ${safeHttpUrl(order.receiptUrl) ? `<button class="btn btn-ghost" data-url="${escapeHtml(safeHttpUrl(order.receiptUrl))}" onclick="openSafeUrl(this)">📎 ${dt('viewReceiptBtn')}</button>` : ''}
         ${order.isGiftOrder ? '' : `<button class="btn btn-ghost" title="${dt('editOrderBtn')}" onclick='openEditOrderModal("${order.id}"); closeOrderDetailModalIfOpen();'>✏️</button>`}
         <button class="btn btn-ghost" style="color:#B3441E;" onclick='staffCancelOrder("${order.id}", ${order.isGiftOrder ? 'true' : 'false'}, "${order.giftId || ''}"); closeOrderDetailModalIfOpen();'>❌ ${dt('cancelOrderBtn')}</button>
       </div>
@@ -4497,6 +4508,11 @@ function printReceiptFromOrder(order) {
     : order.orderType === 'delivery'
       ? `🛵 ${escapeHtml(order.deliveryWilayat || '')} ${escapeHtml(order.deliveryArea || '')}`
       : `🍽️ ${dt('tableLabel')} ${escapeHtml(order.tableNumber || '-')}`;
+  const typeLineText = order.orderType === 'car'
+    ? `🚗 ${translateCarColor(order.carColor) || ''} (${order.carNumber || ''})`
+    : order.orderType === 'delivery'
+      ? `🛵 ${order.deliveryWilayat || ''} ${order.deliveryArea || ''}`
+      : `🍽️ ${dt('tableLabel')} ${order.tableNumber || '-'}`;
   const dateStr = order.createdAt && order.createdAt.toDate
     ? order.createdAt.toDate().toLocaleString('ar-OM')
     : new Date().toLocaleString('ar-OM');
@@ -4511,12 +4527,12 @@ function printReceiptFromOrder(order) {
     const receiptData = {
       shopName: shopNameForReceipt,
       dateStr,
-      typeLine,
+      typeLine: typeLineText,
       items: (order.items || []).map(i => ({ name: (dashLang === 'en' && i.nameEn) ? i.nameEn : i.name, qty: i.qty, lineTotal: (i.price * i.qty).toFixed(2) })),
       totalLabel: dt('total'),
       totalValue: `${Number(order.total).toFixed(2)} ${dt('currency')}`,
       paymentLine: `${dt('paymentMethodLbl')}: ${paymentLabel}`,
-      notesLine: order.notes ? `📝 ${escapeHtml(order.notes)}` : '',
+      notesLine: order.notes ? `📝 ${order.notes}` : '',
       thankYou: dt('thankYouMsg')
     };
     const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(receiptData))));
@@ -4542,7 +4558,7 @@ function printReceiptFromOrder(order) {
 
   const itemsRows = (order.items || []).map(i => `
     <tr>
-      <td style="text-align:right;">${(dashLang === 'en' && i.nameEn) ? i.nameEn : i.name} × ${i.qty}</td>
+      <td style="text-align:right;">${escapeHtml((dashLang === 'en' && i.nameEn) ? i.nameEn : i.name)} × ${escapeHtml(i.qty)}</td>
       <td style="text-align:left;">${(i.price * i.qty).toFixed(2)}</td>
     </tr>
   `).join('');
@@ -4635,7 +4651,7 @@ function renderCompletedOrders() {
         ${order.orderType === 'delivery' ? `
           <div class="delivery-details-box">
             <a href="https://wa.me/${(order.deliveryPhone || '').replace(/\D/g, '')}" target="_blank" class="delivery-link-row">📱 ${escapeHtml(order.deliveryPhone || '')}</a>
-            ${order.deliveryMapsLink ? `<a href="${order.deliveryMapsLink}" target="_blank" class="delivery-link-row">📍 ${dt('openMapsBtn')}</a>` : ''}
+            ${safeHttpUrl(order.deliveryMapsLink) ? `<a href="${escapeHtml(safeHttpUrl(order.deliveryMapsLink))}" target="_blank" rel="noopener noreferrer" class="delivery-link-row">📍 ${dt('openMapsBtn')}</a>` : ''}
             <div class="order-items-line">${escapeHtml(order.deliveryWilayat || '')}${order.deliveryArea ? ' - ' + escapeHtml(order.deliveryArea) : ''}${order.deliveryHouseNumber ? ' - ' + dt('houseNoShort') + ' ' + escapeHtml(order.deliveryHouseNumber) : ''}</div>
           </div>
         ` : ''}
@@ -4645,7 +4661,7 @@ function renderCompletedOrders() {
             return `
             <div class="order-item-row">
               <span class="order-item-qty">${i.qty}×</span>
-              <span class="order-item-name">${iName}</span>
+              <span class="order-item-name">${escapeHtml(iName)}</span>
               ${order.isGiftOrder ? '' : `<span class="order-item-price">${(i.price * i.qty).toFixed(2)}</span>`}
             </div>
           `;
@@ -4659,7 +4675,7 @@ function renderCompletedOrders() {
         <div class="order-actions">
           <button class="btn btn-ghost" onclick='printReceipt("${order.id}")'>🖨️ ${dt('printReceiptBtn')}</button>
           ${order.loyaltyPhone ? `<button class="btn btn-ghost" onclick='sendWhatsAppInvoice("${order.id}")'>💬 ${dt('sendWhatsappBtn')}</button>` : ''}
-          ${order.receiptUrl ? `<button class="btn btn-ghost" onclick='window.open("${order.receiptUrl}", "_blank")'>📎 ${dt('viewReceiptBtn')}</button>` : ''}
+          ${safeHttpUrl(order.receiptUrl) ? `<button class="btn btn-ghost" data-url="${escapeHtml(safeHttpUrl(order.receiptUrl))}" onclick="openSafeUrl(this)">📎 ${dt('viewReceiptBtn')}</button>` : ''}
           ${order.isGiftOrder ? '' : `<button class="btn btn-ghost" title="${dt('editOrderBtn')}" onclick='openEditOrderModal("${order.id}")'>✏️</button>`}
           ${(order.isGiftOrder || isEmployee) ? '' : `<button class="btn btn-ghost" style="color:#B3441E;" title="${dt('deleteOrderBtn')}" onclick='deleteCompletedOrder("${order.id}")'>🗑️</button>`}
         </div>
